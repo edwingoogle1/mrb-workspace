@@ -3,3 +3,7 @@
 /mrb-common/
 /mrb-greeting/
 /mrb-app/
+
+# editor files
+*.swp
+*~
