@@ -1,0 +1,64 @@
+# Self-hosted Renovate (https://docs.renovatebot.com): when an upstream mrb-* repo
+# publishes a release, open a PR in every downstream repo that bumps to it.
+#
+#   mrb-parent 1.1.0 released  -> PRs bumping <parent><version> in common/greeting/app
+#   mrb-common 1.1.0 released  -> PR bumping <mrb-common.version> in mrb-greeting
+#
+# The PR's commit is "fix(deps): ...", so merging it makes release-please in that
+# repo propose a PATCH release, which in turn feeds the next repo downstream.
+#
+# Needs one repo secret, RENOVATE_TOKEN: a *classic* personal access token with the
+# scopes `repo` (open PRs in the mrb-* repos) and `read:packages` (read versions
+# from GitHub Packages; fine-grained tokens do not work for Maven packages).
+name: Renovate
+on:
+  schedule:
+    - cron: '*/30 * * * *'   # every 30 minutes
+  workflow_dispatch:          # or run it now: gh workflow run Renovate
+
+concurrency: renovate
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: renovatebot/github-action@v48.0.1
+        with:
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          LOG_LEVEL: info
+          RENOVATE_CONFIG: |
+            {
+              "platform": "github",
+              "repositories": [
+                "edwingoogle1/mrb-common",
+                "edwingoogle1/mrb-greeting",
+                "edwingoogle1/mrb-app"
+              ],
+              "onboarding": false,
+              "requireConfig": "optional",
+              "dependencyDashboard": false,
+              "prHourlyLimit": 0,
+              "prConcurrentLimit": 0,
+              "enabledManagers": ["maven"],
+              "hostRules": [
+                {
+                  "matchHost": "maven.pkg.github.com",
+                  "hostType": "maven",
+                  "username": "edwingoogle1",
+                  "password": "${{ secrets.RENOVATE_TOKEN }}"
+                }
+              ],
+              "packageRules": [
+                { "matchPackageNames": ["*"], "enabled": false },
+                {
+                  "description": "Only our own mrb-* artifacts; bump commits are fix(deps) so they trigger a patch release",
+                  "matchPackageNames": ["com.example.mrb:*"],
+                  "enabled": true,
+                  "semanticCommits": "enabled",
+                  "semanticCommitType": "fix",
+                  "semanticCommitScope": "deps",
+                  "labels": ["dependencies"]
+                }
+              ]
+            }

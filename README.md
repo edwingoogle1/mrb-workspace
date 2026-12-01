@@ -50,27 +50,47 @@ only by release version**, e.g. in `mrb-greeting/pom.xml`:
 
 ---
 
-## 2. How a release happens (tag-driven, in CI)
+## 2. How a release happens (fully automated in CI)
 
-Every component repo has two GitHub Actions workflows:
+Nobody picks version numbers or pushes tags by hand. Two tools do it:
 
-- **`ci.yml`**: on every push/PR: `mvn verify` (compile + tests), downloading upstream
-  *releases* from GitHub Packages.
-- **`release.yml`**: on pushing a tag `vX.Y.Z`:
-  1. `mvn versions:set -DnewVersion=X.Y.Z` (only inside the CI run; the commit keeps the SNAPSHOT)
-  2. `mvn deploy`: builds, tests, and uploads the jar + pom to GitHub Packages
-  3. creates a GitHub Release with the jars attached
+- **[release-please](https://github.com/googleapis/release-please)** (in every component repo,
+  `.github/workflows/release.yml`) decides **the next version** from commit messages.
+- **[Renovate](https://docs.renovatebot.com)** (in this workspace repo,
+  `.github/workflows/renovate.yml`) **bumps downstream repos** when an upstream one releases.
 
-So **the git tag is the single source of truth for the release version**, and the released
-artifact can always be traced back to exactly one commit.
+### Commit messages decide the version (Conventional Commits)
 
-To release a repo:
+| Commit message | Example: last release 1.2.3 → |
+|---|---|
+| `fix: handle null in banner()` | **1.2.4** (patch) |
+| `feat: add TextUtils.shout()` | **1.3.0** (minor) |
+| `feat!: rename capitalize()` or a `BREAKING CHANGE:` footer | **2.0.0** (major) |
+| `chore:`, `docs:`, `ci:`, `test:`, `refactor:` | no release |
 
-```bash
-cd mrb-common
-git tag v1.1.0
-git push origin v1.1.0     # → Actions → "Release" workflow → package mrb-common:1.1.0
+### The flow in one repo
+
 ```
+push "feat: add shout()" to main
+   │
+   ▼  release-please (every push to main)
+PR "chore(main): release 1.1.0"      ← shows the version + CHANGELOG; keeps updating
+   │                                   as more commits land
+   ▼  YOU merge the release PR         (this is the only human step: *when* to release)
+tag v1.1.0 + GitHub Release
+   │
+   ▼  publish job (same workflow)
+mvn versions:set 1.1.0 → mvn deploy → GitHub Packages, jars attached to the release
+```
+
+Files release-please maintains in each repo:
+
+- `.release-please-manifest.json`: the last released version (the source of truth)
+- `CHANGELOG.md` and `version.txt`: updated by each release PR
+- `release-please-config.json`: settings (`release-type: simple`, tags are `vX.Y.Z`)
+
+The committed `pom.xml` version stays a `-SNAPSHOT` dev label; the real version is
+only set inside the CI run, exactly as before.
 
 ### Where it publishes
 
@@ -107,20 +127,30 @@ or in `settings.xml`.
 
 ---
 
-## 3. The release order (the "release train")
+## 3. The release train, automated
 
-Because each repo consumes *releases* of the ones before it, releasing for the first time
-must go upstream → downstream:
+Renovate runs every 30 minutes (or `gh workflow run Renovate` in this repo). When it sees a
+newer `com.example.mrb:*` release than a POM asks for, it opens a PR in that repo:
 
-1. tag `mrb-parent` `v1.0.0` → wait for the Release workflow ✅
-2. tag `mrb-common` `v1.0.0` → its build downloads `mrb-parent:1.0.0` ✅
-3. tag `mrb-greeting` `v1.0.0` → downloads `mrb-parent:1.0.0`, `mrb-common:1.0.0` ✅
-4. tag `mrb-app` `v1.0.0` → downloads `mrb-greeting:1.0.0`, and Maven pulls `mrb-common:1.0.0`
-   **transitively** from `mrb-greeting`'s published POM ✅
+```
+mrb-common: merge release PR → 1.1.0 published
+   │
+   ▼  Renovate
+mrb-greeting: PR "fix(deps): update dependency com.example.mrb:mrb-common to v1.1.0"
+   │   CI runs against the real 1.1.0 → merge it
+   ▼  release-please sees a fix: commit
+mrb-greeting: PR "chore(main): release 1.0.1" → merge → 1.0.1 published
+   │
+   ▼  Renovate
+mrb-app: PR "fix(deps): update ... mrb-greeting to v1.0.1" → merge → release PR → ...
+```
 
-If you tag `mrb-greeting` before `mrb-common:1.0.0` exists, its build fails with
-*"Could not find artifact com.example.mrb:mrb-common:jar:1.0.0"*. That's the dependency
-chain doing its job.
+The bump commits are `fix(deps):` on purpose, so each downstream repo gets a patch release
+and the change flows all the way to `mrb-app`. A new `mrb-parent` release produces bump PRs
+for `<parent><version>` in all three children.
+
+Order still matters, but now it falls out naturally: a downstream bump PR can only appear
+after the upstream release exists.
 
 ---
 
@@ -140,25 +170,22 @@ mvn package -Dmrb-common.version=1.1.0-SNAPSHOT   # try it without editing the P
 
 (For `mrb-app` you'd add an explicit `mrb-common` dependency, because the app now uses it directly.)
 
-**b) Release upstream first**
+**b) Release upstream**
 
 ```bash
-cd mrb-common && git commit -am "Add shout()" && git push
-git tag v1.1.0 && git push origin v1.1.0
+cd mrb-common && git commit -am "feat: add TextUtils.shout()" && git push
 ```
 
-**c) Bump the downstream to the new release**
+Then merge the `chore(main): release 1.1.0` PR that appears.
 
-```bash
-cd mrb-app
-# in pom.xml: <mrb-common.version>1.1.0</mrb-common.version>
-git commit -am "Use mrb-common 1.1.0" && git push    # CI verifies against the real release
-git tag v1.1.0 && git push origin v1.1.0
-```
+**c) Downstream**
 
-Note that `mrb-greeting` didn't need to change at all. It still says `mrb-common 1.0.0`, but
-`mrb-app` now asks for `1.1.0` directly, and Maven's **"nearest wins"** rule picks
-`1.1.0`. Check it with:
+Renovate opens the bump PRs. For `mrb-app`, which now uses `shout()` directly, commit the
+code change together with `<mrb-common.version>1.1.0</mrb-common.version>` as a `feat:`
+commit, and merge its release PR.
+
+Note that `mrb-greeting` didn't need code changes. Even if it still said `mrb-common 1.0.0`,
+`mrb-app` asking for `1.1.0` directly wins under Maven's **"nearest wins"** rule. Check it with:
 
 ```bash
 mvn dependency:tree
@@ -231,7 +258,7 @@ Each `mrb-app` GitHub Release has `mrb-app-X.Y.Z-all.jar` attached.
 
 - `mvn help:effective-pom` in `mrb-common`: see everything it inherits from `mrb-parent`.
 - `mvn dependency:tree` in `mrb-app`: see `mrb-common` arriving transitively.
-- Try to re-run a release for an existing tag: GitHub Packages rejects it (409 Conflict).
+- Try to re-publish an existing version (re-run a finished Release run): GitHub Packages rejects it (409 Conflict).
   **Releases are immutable.**
 - Change the JUnit version in `mrb-parent`, release parent `v1.1.0`, then bump
   `<parent><version>` in each child. That's how build-wide changes roll out.
@@ -244,6 +271,5 @@ Each `mrb-app` GitHub Release has `mrb-app-X.Y.Z-all.jar` attached.
   apps import it instead of pinning each library.
 - **Reusable workflows**: the four `release.yml` files are identical; move them to one
   shared workflow that each repo calls with `uses:`.
-- **Renovate/Dependabot**: automatically open PRs downstream when a new upstream release appears.
 - **maven-release-plugin** or **CI-friendly `${revision}`**: other ways to manage versions.
   The tag-driven `versions:set` approach used here is the simplest to follow.
