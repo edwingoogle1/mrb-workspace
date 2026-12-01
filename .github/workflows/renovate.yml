@@ -14,7 +14,13 @@ name: Renovate
 on:
   schedule:
     - cron: '*/30 * * * *'   # every 30 minutes
-  workflow_dispatch:          # or run it now: gh workflow run Renovate
+  workflow_dispatch:          # or run it now: gh workflow run Renovate [-f log_level=debug]
+    inputs:
+      log_level:
+        description: Renovate log level
+        default: info
+        type: choice
+        options: [info, debug]
 
 concurrency: renovate
 
@@ -26,7 +32,7 @@ jobs:
         with:
           token: ${{ secrets.RENOVATE_TOKEN }}
         env:
-          LOG_LEVEL: info
+          LOG_LEVEL: ${{ inputs.log_level || 'info' }}
           RENOVATE_CONFIG: |
             {
               "platform": "github",
@@ -37,7 +43,8 @@ jobs:
               ],
               "onboarding": false,
               "requireConfig": "optional",
-              "dependencyDashboard": false,
+              "dependencyDashboard": { "enabled": false },
+              "gitAuthor": "Renovate (edwingoogle1) <202669089+edwingoogle1@users.noreply.github.com>",
               "prHourlyLimit": 0,
               "prConcurrentLimit": 0,
               "enabledManagers": ["maven"],
