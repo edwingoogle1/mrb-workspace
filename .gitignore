@@ -1,0 +1,5 @@
+# The component repos are cloned next to this file but are separate git repos.
+/mrb-parent/
+/mrb-common/
+/mrb-greeting/
+/mrb-app/

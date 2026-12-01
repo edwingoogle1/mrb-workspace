@@ -1,0 +1,5 @@
+# Build order matters: each repo depends on RELEASES of the ones above it.
+mrb-parent
+mrb-common
+mrb-greeting
+mrb-app
