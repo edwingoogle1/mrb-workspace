@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven settings for THIS workspace only (picked up via .mvn/maven.config).
+
+  It deliberately has NO mirrors and NO profiles, so nothing in this workspace goes
+  through a company registry: dependencies come straight from Maven Central and
+  GitHub Packages, and nothing is ever deployed anywhere from your machine
+  (releases are published by GitHub Actions only).
+
+  GitHub Packages needs a token even for reads:  export GH_PKG_TOKEN=$(gh auth token)
+  (build-all.sh does this for you).
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <servers>
+    <server>
+      <id>github</id> <!-- matches <repository><id>github</id> in the POMs -->
+      <username>edwingoogle1</username>
+      <password>${env.GH_PKG_TOKEN}</password>
+    </server>
+  </servers>
+</settings>

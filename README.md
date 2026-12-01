@@ -195,21 +195,24 @@ mvn dependency:tree
 
 ## 5. Building everything on your machine
 
-### One-time: give Maven a token for GitHub Packages
+### Maven settings for this workspace (no company registry)
 
-GitHub Packages requires authentication **even for public packages**. Create a
-*classic* personal access token with the `read:packages` scope, then add to `~/.m2/settings.xml`:
+The workspace has its own Maven configuration in `.mvn/`, which Maven finds automatically
+whenever you run `mvn` anywhere under this folder (including inside `mrb-common/` etc.):
 
-```xml
-<settings>
-  <servers>
-    <server>
-      <id>github</id>   <!-- must match <repository><id> in the POMs -->
-      <username>YOUR_GITHUB_USERNAME</username>
-      <password>ghp_xxx_your_token</password>
-    </server>
-  </servers>
-</settings>
+- `.mvn/maven.config` tells Maven to use `.mvn/settings.xml` **instead of** `~/.m2/settings.xml`,
+  and a separate local repository, `.mvn/repository/` (git-ignored).
+- `.mvn/settings.xml` has **no mirrors and no profiles**. Dependencies come straight from
+  Maven Central and GitHub Packages, never through a company Nexus/Artifactory, and your
+  normal `~/.m2` is untouched. Nothing is ever deployed from your machine; only GitHub
+  Actions publishes releases.
+
+GitHub Packages needs a token **even for public packages**. The settings read it from an
+environment variable; `build-all.sh` sets it from the GitHub CLI automatically. For your own
+`mvn` commands:
+
+```bash
+export GH_PKG_TOKEN=$(gh auth token)   # needs the read:packages scope (gh auth refresh -s read:packages)
 ```
 
 ### Clone and build

@@ -7,3 +7,6 @@
 # editor files
 *.swp
 *~
+
+# Maven local repository for this workspace (see .mvn/maven.config)
+/.mvn/repository/

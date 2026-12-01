@@ -6,8 +6,12 @@
 #   ./build-all.sh --release 1.0.0  simulate what CI does on tag v1.0.0, but locally:
 #                                   each repo is built AS 1.0.0 and installed into ~/.m2
 #                                   (POMs are restored afterwards). Useful offline / no token.
+#
+# Maven uses .mvn/settings.xml (no company mirror) and .mvn/repository via .mvn/maven.config.
 set -euo pipefail
 cd "$(dirname "$0")"
+# GitHub Packages needs a token even to download
+export GH_PKG_TOKEN="${GH_PKG_TOKEN:-$(gh auth token)}"
 RELEASE=""
 [ "${1:-}" = "--release" ] && RELEASE="${2:?usage: --release <version>}"
 
