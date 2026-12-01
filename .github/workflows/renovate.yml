@@ -63,7 +63,6 @@ jobs:
                   "description": "Only our own mrb-* artifacts; bump commits are fix(deps) so they trigger a patch release",
                   "matchPackageNames": ["com.example.mrb:*"],
                   "enabled": true,
-                  "semanticCommits": "enabled",
                   "semanticCommitType": "fix",
                   "semanticCommitScope": "deps",
                   "labels": ["dependencies"]
