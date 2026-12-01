@@ -86,7 +86,7 @@ mvn versions:set 1.1.0 → mvn deploy → GitHub Packages, jars attached to the 
 Files release-please maintains in each repo:
 
 - `.release-please-manifest.json`: the last released version (the source of truth)
-- `CHANGELOG.md` and `version.txt`: updated by each release PR
+- `CHANGELOG.md`: a new entry per release, listing its `feat:` and `fix:` commits
 - `release-please-config.json`: settings (`release-type: simple`, tags are `vX.Y.Z`)
 
 The committed `pom.xml` version stays a `-SNAPSHOT` dev label; the real version is
