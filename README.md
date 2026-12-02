@@ -129,7 +129,7 @@ or in `settings.xml`.
 
 ## 3. The release train, automated
 
-Renovate runs once a day at 21:17 UTC (or right away with `gh workflow run Renovate` in this repo). When it sees a
+Renovate runs once a day at 21:23 UTC (or right away with `gh workflow run Renovate` in this repo). When it sees a
 newer `com.example.mrb:*` release than a POM asks for, it opens a PR in that repo:
 
 ```
